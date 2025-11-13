@@ -1,0 +1,41 @@
+pipeline {
+    agent { label 'builtinubuntu' }
+
+    environment {
+        CONTAINER_NAME = 'some-postgres'
+        IMAGE_NAME = 'postgres:latest'
+    }
+
+    stages {
+        stage('Run PostgreSQL Container') {
+            steps {
+                // Use credentials securely
+                withCredentials([string(credentialsId: 'postgres-password', variable: 'POSTGRES_PASSWORD')]) {
+                    script {
+                        echo "Starting PostgreSQL container securely..."
+
+                        // Remove container if it already exists
+                        sh """
+                        if [ \$(docker ps -a -q -f name=${CONTAINER_NAME}) ]; then
+                            docker rm -f ${CONTAINER_NAME}
+                        fi
+                        """
+
+                        // Run PostgreSQL container with secure password
+                        sh """
+                        docker run -d \
+                            --name ${CONTAINER_NAME} \
+                            -e POSTGRES_PASSWORD=${POSTGRES_PASSWORD} \
+                            -p 5432:5432 \
+                            ${IMAGE_NAME}
+                        """
+
+                        // List running containers
+                        sh "docker ps"
+                    }
+                }
+            }
+        }
+    }
+}
+
